@@ -103,3 +103,4 @@ fs.watch(ROOT_DIR, { recursive: true }, (_eventType, filename) => {
   if (!filename || shouldIgnorePath(String(filename))) return;
   scheduleSync(String(filename));
 });
+
