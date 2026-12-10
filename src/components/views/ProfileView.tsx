@@ -21,6 +21,8 @@ import {
   Smartphone,
   Check,
   Camera,
+  Trash2,
+  Upload,
   Award,
   IdCard,
   FileCheck,
@@ -32,6 +34,7 @@ import { UserProfile, FarmProfile, SoilType } from '../../types/agro';
 import { SupportedLang, TRANSLATIONS, LANGUAGES } from '../../lib/i18n';
 import { getProfileTranslations } from '../../lib/profileTranslations';
 import { translateText, getLocalizedLocation, getLocalizedUserName } from '../../lib/universalTranslator';
+import { resizeImageToAvatarDataUrl } from '../../lib/imageUtils';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -106,7 +109,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [activeTab, setActiveTab] = useState<'kyc' | 'land' | 'crops' | 'schemes' | 'alerts' | 'idcard'>('kyc');
   const [isSaved, setIsSaved] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   // Form State
   const [name, setName] = useState(user.name || '');
@@ -198,6 +205,43 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setAvatarError(null);
+    setIsUploadingAvatar(true);
+    try {
+      const dataUrl = await resizeImageToAvatarDataUrl(file, 256);
+      setAvatarUrl(dataUrl);
+      onUpdateUser({
+        ...user,
+        name: name || user.name,
+        avatarUrl: dataUrl,
+        lastLoginAt: new Date().toISOString(),
+      });
+      setSaveSuccessMsg(translateText('Profile picture updated successfully!', lang));
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3500);
+    } catch (err: any) {
+      setAvatarError(err?.message || 'Failed to process selected image.');
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarError(null);
+    setAvatarUrl('');
+    onUpdateUser({
+      ...user,
+      name: name || user.name,
+      avatarUrl: undefined,
+      lastLoginAt: new Date().toISOString(),
+    });
+  };
+
   const handleSaveProfile = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
@@ -206,6 +250,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       name,
       phone,
       email,
+      avatarUrl: avatarUrl || undefined,
       role: role as any,
       farmerId,
       aadhaarOrGovId,
@@ -267,25 +312,53 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           {/* Avatar & User Core Details */}
           <div className="flex items-center gap-5">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleAvatarFileChange}
+              className="hidden"
+            />
             <div className="relative group">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 p-1 shadow-lg shadow-emerald-900/40">
-                <div className="w-full h-full rounded-xl bg-slate-900 flex items-center justify-center overflow-hidden">
-                  {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt={name} className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={isUploadingAvatar}
+                title={translateText('Upload Profile Picture', lang)}
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 p-1 shadow-lg shadow-emerald-900/40 cursor-pointer block focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              >
+                <div className="w-full h-full rounded-xl bg-slate-900 flex items-center justify-center overflow-hidden relative">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
                   ) : (
                     <div className="text-2xl sm:text-3xl font-black text-emerald-300">
                       {name ? name.substring(0, 2).toUpperCase() : 'AU'}
                     </div>
                   )}
+                  <div className="absolute inset-0 bg-slate-950/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <Camera className="w-5 h-5 text-white" />
+                  </div>
                 </div>
-              </div>
+              </button>
               <button
                 type="button"
-                className="absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md cursor-pointer transition-all hover:scale-105"
-                title="Change Avatar"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={isUploadingAvatar}
+                className="absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md cursor-pointer transition-all hover:scale-105 disabled:opacity-50"
+                title={translateText('Change Profile Picture', lang)}
               >
                 <Camera className="w-3.5 h-3.5" />
               </button>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveAvatar}
+                  className="absolute -top-1.5 -right-1.5 p-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white shadow-md cursor-pointer transition-all hover:scale-105"
+                  title={translateText('Remove Profile Picture', lang)}
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -411,6 +484,53 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <p className="text-xs text-slate-500 font-medium mt-0.5">
                 {pt.farmerPersonalSub || translateText('Government KYC identification, contact channels, and farming role configuration.', lang)}
               </p>
+            </div>
+
+            {/* Profile Picture Uploader */}
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-2xl bg-slate-900 border-2 border-emerald-400 overflow-hidden flex items-center justify-center shrink-0">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={name || 'Profile'} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-sm font-black text-emerald-300">
+                      {name ? name.substring(0, 2).toUpperCase() : 'AU'}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-xs font-extrabold text-slate-900">
+                    {translateText('Farmer Profile Picture', lang)}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    {translateText('Displayed on your navbar badge and Smart Farmer ID pass (JPG, PNG, WebP).', lang)}
+                  </p>
+                  {avatarError && (
+                    <p className="text-[11px] text-rose-600 font-bold mt-1">{avatarError}</p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={isUploadingAvatar}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isUploadingAvatar ? translateText('Processing...', lang) : avatarUrl ? translateText('Change Photo', lang) : translateText('Add Photo', lang)}</span>
+                </button>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    className="px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{translateText('Remove', lang)}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -1046,8 +1166,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {/* Card Body */}
                 <div className="flex items-start gap-4 mb-5">
                   <div className="w-18 h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-400 p-0.5 shrink-0 shadow-md">
-                    <div className="w-full h-full rounded-xl bg-slate-900 flex items-center justify-center text-xl font-black text-emerald-300">
-                      {name ? name.substring(0, 2).toUpperCase() : 'AU'}
+                    <div className="w-full h-full rounded-xl bg-slate-900 flex items-center justify-center text-xl font-black text-emerald-300 overflow-hidden">
+                      {avatarUrl ? (
+                        <img src={avatarUrl} alt={name || 'Farmer'} className="w-full h-full object-cover" />
+                      ) : (
+                        <span>{name ? name.substring(0, 2).toUpperCase() : 'AU'}</span>
+                      )}
                     </div>
                   </div>
 

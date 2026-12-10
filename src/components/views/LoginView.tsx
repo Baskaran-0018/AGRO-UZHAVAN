@@ -22,11 +22,13 @@ import {
   Check,
   Eye,
   EyeOff,
-  ChevronDown
+  ChevronDown,
+  Camera
 } from 'lucide-react';
 import { UserProfile, AuthProviderType } from '../../types/agro';
 import { LANGUAGES, SupportedLang, TRANSLATIONS } from '../../lib/i18n';
 import { translateText } from '../../lib/universalTranslator';
+import { resizeImageToAvatarDataUrl } from '../../lib/imageUtils';
 import DriftWall, { AGRO_DEFAULT_ITEMS } from '../DriftWall';
 
 interface LoginViewProps {
@@ -83,7 +85,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [emailOtpDigits, setEmailOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [emailOtpToken, setEmailOtpToken] = useState('');
   const [emailResendCountdown, setEmailResendCountdown] = useState(0);
+  const [emailAvatarUrl, setEmailAvatarUrl] = useState('');
   const emailOtpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const signupAvatarInputRef = useRef<HTMLInputElement | null>(null);
 
   // Custom Social Login Prompt Modal State
   const [customSocialModal, setCustomSocialModal] = useState<'google' | 'apple' | null>(null);
@@ -322,6 +326,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         id: 'user-email-' + Date.now(),
         name: emailFullName.trim() || email.trim().split('@')[0],
         email: email.trim(),
+        avatarUrl: isSignUp && emailAvatarUrl ? emailAvatarUrl : undefined,
         provider: 'email',
         isGuest: false,
         role: userRole,
@@ -785,6 +790,60 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   <form onSubmit={handleSendEmailOtp} className="space-y-3.5">
                     {isSignUp && (
                       <>
+                        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                          <input
+                            ref={signupAvatarInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              setEmailError(null);
+                              try {
+                                const url = await resizeImageToAvatarDataUrl(file, 256);
+                                setEmailAvatarUrl(url);
+                              } catch (err: any) {
+                                setEmailError(err?.message || 'Unable to load profile image.');
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => signupAvatarInputRef.current?.click()}
+                            className="w-12 h-12 rounded-xl bg-slate-900 border border-emerald-300 flex items-center justify-center overflow-hidden shrink-0 cursor-pointer relative group"
+                            title={translateText('Add Profile Picture', lang)}
+                          >
+                            {emailAvatarUrl ? (
+                              <img src={emailAvatarUrl} alt="Avatar preview" className="w-full h-full object-cover" />
+                            ) : (
+                              <Camera className="w-5 h-5 text-emerald-300" />
+                            )}
+                          </button>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-slate-800">{translateText('Profile Picture (Optional)', lang)}</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => signupAvatarInputRef.current?.click()}
+                                className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                              >
+                                {emailAvatarUrl ? translateText('Change Photo', lang) : translateText('Upload Photo', lang)}
+                              </button>
+                              {emailAvatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEmailAvatarUrl('')}
+                                  className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                                >
+                                  {translateText('Remove', lang)}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1">{t.fullName || translateText('Full Name', lang)}</label>
                           <div className="relative">
