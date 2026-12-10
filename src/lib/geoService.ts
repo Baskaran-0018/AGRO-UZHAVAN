@@ -25,7 +25,7 @@ const LOCATION_CACHE_KEY = 'agro_user_detected_location_v3';
  * High-precision reverse geocoding from coordinates into human-readable place name.
  */
 export async function reverseGeocode(lat: number, lng: number): Promise<string> {
-  // 1. Try OpenStreetMap Nominatim first (detailed village, taluk, district level)
+  // 1. Try OpenStreetMap Nominatim first (city/town, taluk, district, state level — excluding village names)
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`,
@@ -37,13 +37,13 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string> 
     if (res.ok) {
       const data = await res.json();
       const addr = data.address || {};
-      const locality = addr.village || addr.suburb || addr.town || addr.city || addr.hamlet || addr.neighbourhood || '';
+      const cityOrTown = addr.city || addr.town || '';
       const taluk = addr.county || addr.subdistrict || '';
       const district = addr.state_district || addr.district || '';
       const state = addr.state || '';
       const country = addr.country || 'India';
 
-      const parts = [locality, taluk, district, state].filter(Boolean);
+      const parts = [cityOrTown, taluk, district, state].filter(Boolean);
       // Deduplicate case-insensitively
       const uniqueParts: string[] = [];
       for (const p of parts) {
@@ -67,7 +67,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string> 
     );
     if (res.ok) {
       const data = await res.json();
-      const city = data.locality || data.city || '';
+      const city = data.city || '';
       const district = data.localityInfo?.administrative?.find((a: any) => a.adminLevel === 5 || a.description?.includes('district'))?.name || '';
       const state = data.principalSubdivision || '';
       const country = data.countryName || 'India';

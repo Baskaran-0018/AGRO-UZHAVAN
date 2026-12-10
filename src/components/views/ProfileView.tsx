@@ -283,7 +283,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       pestOutbreakAlerts,
       marketPriceAlerts,
       emergencyContact,
-      location: `${village}, ${district}, ${state}`,
+      location: [district, state].filter(Boolean).join(', '),
       lastLoginAt: new Date().toISOString()
     };
 
@@ -384,7 +384,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span className="text-slate-500">•</span>
                 <span className="flex items-center gap-1 text-slate-300">
                   <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{village}, {district}, {translateText(state, lang)}</span>
+                  <span>{district}, {translateText(state, lang)}</span>
                 </span>
               </div>
             </div>
@@ -1178,7 +1178,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <div className="space-y-1 flex-1 min-w-0">
                     <h4 className="text-base font-black text-white truncate">{getLocalizedUserName(name, lang) || translateText('Farmer Member', lang)}</h4>
                     <p className="text-[11px] text-emerald-300 font-bold">{translateText(role, lang)} · {totalLandAcres} {pt.acres}</p>
-                    <p className="text-[10px] text-slate-400 truncate">{village}, {district}, {translateText(state, lang)}</p>
+                    <p className="text-[10px] text-slate-400 truncate">{district}, {translateText(state, lang)}</p>
                     <p className="text-[10px] text-slate-400 font-mono">{translateText('Primary Mobile Number', lang)}: {phone || '+91 98765 43210'}</p>
                   </div>
                 </div>

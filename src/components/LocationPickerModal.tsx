@@ -123,7 +123,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           </div>
           <div>
             <h2 className="text-lg font-black text-slate-900">{translateText('Set Exact Farm Location', lang)}</h2>
-            <p className="text-xs text-slate-500">{translateText('Auto-detect GPS coordinates or search your village/district', lang)}</p>
+            <p className="text-xs text-slate-500">{translateText('Auto-detect GPS coordinates or search your city/district', lang)}</p>
           </div>
         </div>
 
@@ -167,7 +167,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search town, district, village (e.g. Hosur, Salem)..."
+              placeholder="Search town, city, or district (e.g. Hosur, Salem)..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm text-slate-900 focus:border-emerald-500 focus:bg-white outline-none"

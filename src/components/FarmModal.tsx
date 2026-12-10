@@ -177,7 +177,7 @@ export const FarmModal: React.FC<FarmModalProps> = ({
             <div className="flex gap-2 mb-1.5">
               <input
                 type="text"
-                placeholder={t.searchLocationPlaceholder || 'Search city, district, or village...'}
+                placeholder={t.searchLocationPlaceholder || 'Search city, district, or town...'}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSearch(); } }}
