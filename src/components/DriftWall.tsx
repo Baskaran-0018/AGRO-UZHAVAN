@@ -38,17 +38,20 @@ export const AGRO_DEFAULT_ITEMS: DriftWallItem[] = [
   { image: 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=600&q=80', title: 'Smart Farming IoT' },
   { image: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=600&q=80', title: 'Terrace Rice Paddy' },
   { image: 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=600&q=80', title: 'Precision Drone Agriculture' },
-  { image: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb22607?auto=format&fit=crop&w=600&q=80', title: 'Greenhouse Hydroponics' },
-  { image: 'https://images.unsplash.com/photo-1530595467537-0b5996c41f2d?auto=format&fit=crop&w=600&q=80', title: 'Tea Plantation Hills' },
+  { image: 'https://images.unsplash.com/photo-1530267981375-f0de937f5f13?auto=format&fit=crop&w=600&q=80', title: 'Combine Harvester Field' },
+  { image: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=600&q=80', title: 'Sunflower Fields' },
   { image: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=600&q=80', title: 'Lush Crop Field Irrigation' },
   { image: 'https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=600&q=80', title: 'Organic Seed Germination' },
   { image: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=600&q=80', title: 'Modern Crop Pathology' },
   { image: 'https://images.unsplash.com/photo-1516253593875-bd7ba052fbc5?auto=format&fit=crop&w=600&q=80', title: 'Corn Canopy Microclimate' },
-  { image: 'https://images.unsplash.com/photo-1592878904946-b3cd8ae243d0?auto=format&fit=crop&w=600&q=80', title: 'Fresh Harvest Produce' },
-  { image: 'https://images.unsplash.com/photo-1563514227147-6d2ff665a6a0?auto=format&fit=crop&w=600&q=80', title: 'Sunflower Fields' },
-  { image: 'https://images.unsplash.com/photo-1500651230702-0e2d8a49d4ad?auto=format&fit=crop&w=600&q=80', title: 'Dawn Farm Landscape' },
+  { image: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=600&q=80', title: 'Fresh Corn Harvest' },
+  { image: 'https://images.unsplash.com/photo-1563514227147-6d2ff665a6a0?auto=format&fit=crop&w=600&q=80', title: 'Vineyard Crop Terraces' },
+  { image: 'https://images.unsplash.com/photo-1500651230702-0e2d8a49d4ad?auto=format&fit=crop&w=600&q=80', title: 'Fresh Strawberry Harvest' },
   { image: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=600&q=80', title: 'Sustainable Agriculture' },
-  { image: 'https://images.unsplash.com/photo-1615811361523-6bd03d7748e7?auto=format&fit=crop&w=600&q=80', title: 'Drip Irrigation Lines' }
+  { image: 'https://images.unsplash.com/photo-1615811361523-6bd03d7748e7?auto=format&fit=crop&w=600&q=80', title: 'Drip Irrigation Lines' },
+  { image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80', title: 'Dawn Farm Landscape' },
+  { image: 'https://images.unsplash.com/photo-1536657464919-892534f60d6e?auto=format&fit=crop&w=600&q=80', title: 'Citrus Fruit Orchard' },
+  { image: 'https://images.unsplash.com/photo-1518843875459-f738682238a6?auto=format&fit=crop&w=600&q=80', title: 'Organic Farm Harvest' }
 ];
 
 const prefersReducedMotion = () =>
@@ -273,7 +276,17 @@ export default function DriftWall({
   const renderTile = (item: DriftWallItem, id: string, colIndex: number) => {
     const inner = (
       <span className="drift-wall__inner">
-        <img src={item.image} alt={item.title ?? 'Agricultural Landscape'} loading="lazy" decoding="async" draggable={false} />
+        <img
+          src={item.image}
+          alt={item.title ?? 'Agricultural Landscape'}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=600&q=80';
+          }}
+        />
         <span className="drift-wall__overlay" aria-hidden="true" />
       </span>
     );

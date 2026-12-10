@@ -71,7 +71,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [otpError, setOtpError] = useState<string | null>(null);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Email Flow State
+  // Email Flow State (Real SMTP Email OTP Verification)
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailFullName, setEmailFullName] = useState('');
@@ -79,22 +79,26 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [isSignUp, setIsSignUp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpDigits, setEmailOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [emailOtpToken, setEmailOtpToken] = useState('');
+  const [emailResendCountdown, setEmailResendCountdown] = useState(0);
+  const emailOtpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // Custom Social Login Prompt Modal State
   const [customSocialModal, setCustomSocialModal] = useState<'google' | 'apple' | null>(null);
   const [socialName, setSocialName] = useState('');
   const [socialEmail, setSocialEmail] = useState('');
 
-  // Resend Countdown Timer
+  // Resend Countdown Timers
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval>;
-    if (resendCountdown > 0) {
-      timer = setInterval(() => {
-        setResendCountdown((prev) => prev - 1);
-      }, 1000);
-    }
+    if (resendCountdown <= 0 && emailResendCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      setEmailResendCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
     return () => clearInterval(timer);
-  }, [resendCountdown]);
+  }, [resendCountdown > 0, emailResendCountdown > 0]);
 
   // Generate 6-digit random code
   const generateRandomOtp = () => {
@@ -133,43 +137,69 @@ export const LoginView: React.FC<LoginViewProps> = ({
     }, 600);
   };
 
-  // Handle individual digit input in OTP boxes
-  const handleOtpDigitChange = (index: number, val: string) => {
+  // Shared 6-digit OTP box input helpers
+  const updateOtpDigits = (
+    digits: string[],
+    setDigits: React.Dispatch<React.SetStateAction<string[]>>,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    clearErr: () => void,
+    index: number,
+    val: string
+  ) => {
     const numericVal = val.replace(/\D/g, '');
     if (!numericVal && val !== '') return;
 
-    const newDigits = [...otpDigits];
+    const newDigits = [...digits];
     newDigits[index] = numericVal ? numericVal.slice(-1) : '';
-    setOtpDigits(newDigits);
-    setOtpError(null);
+    setDigits(newDigits);
+    clearErr();
 
-    // Auto-advance to next box if digit was typed
     if (numericVal && index < 5) {
-      otpInputRefs.current[index + 1]?.focus();
+      refs.current[index + 1]?.focus();
     }
   };
 
-  // Handle backspace navigation in OTP boxes
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      otpInputRefs.current[index - 1]?.focus();
+  const handleOtpBoxKeyDown = (
+    digits: string[],
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>
+  ) => {
+    if (e.key === 'Backspace' && !digits[index] && index > 0) {
+      refs.current[index - 1]?.focus();
     }
   };
 
-  // Handle pasting full OTP code
-  const handleOtpPaste = (e: React.ClipboardEvent) => {
+  const handleOtpBoxPaste = (
+    digits: string[],
+    setDigits: React.Dispatch<React.SetStateAction<string[]>>,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    clearErr: () => void,
+    e: React.ClipboardEvent
+  ) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
     if (pasted.length > 0) {
-      const newDigits = [...otpDigits];
+      const newDigits = [...digits];
       for (let i = 0; i < 6; i++) {
         newDigits[i] = pasted[i] || '';
       }
-      setOtpDigits(newDigits);
+      setDigits(newDigits);
+      clearErr();
       const nextFocus = Math.min(pasted.length, 5);
-      otpInputRefs.current[nextFocus]?.focus();
+      refs.current[nextFocus]?.focus();
     }
   };
+
+  // Handle individual digit input in Phone OTP boxes
+  const handleOtpDigitChange = (index: number, val: string) =>
+    updateOtpDigits(otpDigits, setOtpDigits, otpInputRefs, () => setOtpError(null), index, val);
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) =>
+    handleOtpBoxKeyDown(otpDigits, otpInputRefs, index, e);
+
+  const handleOtpPaste = (e: React.ClipboardEvent) =>
+    handleOtpBoxPaste(otpDigits, setOtpDigits, otpInputRefs, () => setOtpError(null), e);
 
   // Quick Auto-Fill OTP
   const handleAutoFillOtp = () => {
@@ -214,26 +244,83 @@ export const LoginView: React.FC<LoginViewProps> = ({
     }, 500);
   };
 
-  // 3. Traditional Email Form Handler
-  const handleEmailSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  // 3. Real SMTP Email OTP Handlers
+  const handleSendEmailOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setEmailError(null);
 
-    if (!email || !email.includes('@')) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setEmailError('Please enter a valid email address.');
       return;
     }
 
-    if (!password || password.length < 6) {
+    if (isSignUp && (!password || password.length < 6)) {
       setEmailError('Password must be at least 6 characters.');
       return;
     }
 
     setIsSubmitting('email');
-    setTimeout(() => {
+    try {
+      const res = await fetch('/api/auth/send-email-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          name: emailFullName.trim(),
+          purpose: isSignUp ? 'signup' : 'login',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setEmailError(data.error || 'Failed to send verification code.');
+        return;
+      }
+
+      setEmailOtpToken(data.otpToken || '');
+      setEmailOtpSent(true);
+      setEmailOtpDigits(['', '', '', '', '', '']);
+      setEmailResendCountdown(30);
+      setTimeout(() => {
+        emailOtpInputRefs.current[0]?.focus();
+      }, 150);
+    } catch (err: any) {
+      setEmailError(err?.message || 'Unable to reach email verification server.');
+    } finally {
+      setIsSubmitting(null);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmailError(null);
+
+    const enteredCode = emailOtpDigits.join('');
+    if (enteredCode.length !== 6) {
+      setEmailError('Please enter all 6 digits of the verification code sent to your email.');
+      return;
+    }
+
+    setIsSubmitting('email');
+    try {
+      const res = await fetch('/api/auth/verify-email-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          otp: enteredCode,
+          otpToken: emailOtpToken,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.verified) {
+        setEmailError(data.error || 'Invalid or expired verification code.');
+        return;
+      }
+
       const user: UserProfile = {
         id: 'user-email-' + Date.now(),
-        name: emailFullName.trim() || email.split('@')[0],
+        name: emailFullName.trim() || email.trim().split('@')[0],
         email: email.trim(),
         provider: 'email',
         isGuest: false,
@@ -243,9 +330,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
         lastLoginAt: new Date().toISOString(),
         farmCount: 1,
       };
-      setIsSubmitting(null);
       onLoginSuccess(user);
-    }, 600);
+    } catch (err: any) {
+      setEmailError(err?.message || 'Verification failed. Please try again.');
+    } finally {
+      setIsSubmitting(null);
+    }
   };
 
   // 4. Google & Apple Sign-In Handler
@@ -688,110 +778,215 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </div>
             )}
 
-            {/* ================= METHOD 2: EMAIL / PASSWORD SECTION ================= */}
+            {/* ================= METHOD 2: EMAIL OTP SECTION ================= */}
             {authMethod === 'email' && (
-              <form onSubmit={handleEmailSubmit} className="space-y-3.5">
-                {isSignUp && (
-                  <>
+              <div className="space-y-4">
+                {!emailOtpSent ? (
+                  <form onSubmit={handleSendEmailOtp} className="space-y-3.5">
+                    {isSignUp && (
+                      <>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">{t.fullName || translateText('Full Name', lang)}</label>
+                          <div className="relative">
+                            <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                            <input
+                              type="text"
+                              required
+                              placeholder={t.fullName || translateText('Your Full Name', lang)}
+                              value={emailFullName}
+                              onChange={(e) => setEmailFullName(e.target.value)}
+                              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">{t.role || translateText('Account Role', lang)}</label>
+                          <select
+                            value={userRole}
+                            onChange={(e) => setUserRole(e.target.value as any)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none bg-white cursor-pointer"
+                          >
+                            <option value="Farmer">{t.roleFarmer || translateText('Farmer (Crop & Field Owner)', lang)}</option>
+                            <option value="Agronomist">{t.roleAgronomist || translateText('Agronomist (Crop Doctor / Consultant)', lang)}</option>
+                            <option value="Farm Manager">{t.roleManager || translateText('Farm Manager (Commercial Enterprise)', lang)}</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">{t.fullName || translateText('Full Name', lang)}</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{t.emailAddress || t.email || translateText('Email Address', lang)}</label>
                       <div className="relative">
-                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
-                          type="text"
+                          type="email"
                           required
-                          placeholder={t.fullName || translateText('Your Full Name', lang)}
-                          value={emailFullName}
-                          onChange={(e) => setEmailFullName(e.target.value)}
+                          placeholder="farmer@domain.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
                           className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none"
                         />
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        {translateText('We will send a real 6-digit verification code to your inbox.', lang)}
+                      </p>
+                    </div>
+
+                    {isSignUp && (
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">{t.password || translateText('Create Password', lang)}</label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            placeholder="••••••••"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {emailError && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                        {emailError}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isSubmitting !== null}
+                      className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white text-xs font-extrabold shadow-md shadow-emerald-700/25 hover:shadow-lg transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {isSubmitting === 'email' ? (
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Mail className="w-4 h-4" />
+                      )}
+                      <span>{t.sendOtp || translateText('Send Verification Code (OTP)', lang)}</span>
+                    </button>
+
+                    <div className="text-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSignUp(!isSignUp);
+                          setEmailError(null);
+                        }}
+                        className="text-xs text-emerald-700 hover:text-emerald-800 font-bold cursor-pointer"
+                      >
+                        {isSignUp ? (t.alreadyHaveAccount || translateText('Already have an account? Sign In', lang)) : (t.dontHaveAccount || translateText("Don't have an account? Sign Up", lang))}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyEmailOtp} className="space-y-5 animate-in fade-in duration-200">
+                    <div className="text-center space-y-1">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>{t.otpSentTo || translateText('OTP Sent to', lang)} {email}</span>
+                      </div>
+                      <div className="flex items-center justify-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmailOtpSent(false);
+                            setEmailError(null);
+                          }}
+                          className="text-[11px] text-slate-500 hover:text-emerald-700 font-bold underline cursor-pointer"
+                        >
+                          {translateText('Change Email', lang)}
+                        </button>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">{t.role || translateText('Account Role', lang)}</label>
-                      <select
-                        value={userRole}
-                        onChange={(e) => setUserRole(e.target.value as any)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none bg-white cursor-pointer"
+                      <label className="block text-xs font-bold text-center text-slate-700 mb-2">
+                        {t.enterSixDigitOtp || t.enterOtp || translateText('Enter 6-Digit Verification Code', lang)}
+                      </label>
+                      <div
+                        className="flex justify-center gap-2 sm:gap-2.5"
+                        onPaste={(e) =>
+                          handleOtpBoxPaste(emailOtpDigits, setEmailOtpDigits, emailOtpInputRefs, () => setEmailError(null), e)
+                        }
                       >
-                        <option value="Farmer">{t.roleFarmer || translateText('Farmer (Crop & Field Owner)', lang)}</option>
-                        <option value="Agronomist">{t.roleAgronomist || translateText('Agronomist (Crop Doctor / Consultant)', lang)}</option>
-                        <option value="Farm Manager">{t.roleManager || translateText('Farm Manager (Commercial Enterprise)', lang)}</option>
-                      </select>
+                        {emailOtpDigits.map((digit, idx) => (
+                          <input
+                            key={idx}
+                            ref={(el) => {
+                              emailOtpInputRefs.current[idx] = el;
+                            }}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            value={digit}
+                            onChange={(e) =>
+                              updateOtpDigits(emailOtpDigits, setEmailOtpDigits, emailOtpInputRefs, () => setEmailError(null), idx, e.target.value)
+                            }
+                            onKeyDown={(e) => handleOtpBoxKeyDown(emailOtpDigits, emailOtpInputRefs, idx, e)}
+                            className="w-10 h-12 sm:w-11 sm:h-13 text-center text-lg font-black text-slate-900 rounded-xl border-2 border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none bg-slate-50 focus:bg-white transition-all shadow-inner"
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </>
-                )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">{t.emailAddress || t.email || translateText('Email Address', lang)}</label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                    <input
-                      type="email"
-                      required
-                      placeholder="farmer@domain.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none"
-                    />
-                  </div>
-                </div>
+                    {emailError && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-center">
+                        {emailError}
+                      </div>
+                    )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">{t.password || translateText('Password', lang)}</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs font-semibold text-slate-900 outline-none"
-                    />
+                    <div className="flex items-center justify-between text-xs px-1">
+                      {emailResendCountdown > 0 ? (
+                        <span className="text-slate-400 font-medium">
+                          {t.resendOtpIn || translateText('Resend code in', lang)}{' '}
+                          <strong className="text-slate-700 font-bold">{emailResendCountdown}s</strong>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSendEmailOtp()}
+                          disabled={isSubmitting !== null}
+                          className="text-emerald-700 hover:text-emerald-800 font-extrabold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>{t.resendOtp || translateText('Resend OTP Code', lang)}</span>
+                        </button>
+                      )}
+                      <span className="text-[11px] text-slate-400">
+                        {translateText('Check inbox & spam folder', lang)}
+                      </span>
+                    </div>
+
                     <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                      type="submit"
+                      disabled={isSubmitting !== null}
+                      className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow-md shadow-emerald-700/20 hover:shadow-lg transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {isSubmitting === 'email' ? (
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Check className="w-4 h-4" />
+                      )}
+                      <span>
+                        {isSignUp
+                          ? translateText('Verify & Create Farm Account', lang)
+                          : (t.verifyOtp || translateText('Verify & Enter Agro Uzhavan', lang))}
+                      </span>
                     </button>
-                  </div>
-                </div>
-
-                {emailError && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                    {emailError}
-                  </div>
+                  </form>
                 )}
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting !== null}
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isSubmitting === 'email' ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <LogIn className="w-4 h-4" />
-                  )}
-                  <span>{isSignUp ? (t.createAccount || translateText('Create Farm Account', lang)) : (t.signInWithEmail || translateText('Sign In with Email', lang))}</span>
-                </button>
-
-                <div className="text-center pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSignUp(!isSignUp);
-                      setEmailError(null);
-                    }}
-                    className="text-xs text-emerald-700 hover:text-emerald-800 font-bold cursor-pointer"
-                  >
-                    {isSignUp ? (t.alreadyHaveAccount || translateText('Already have an account? Sign In', lang)) : (t.dontHaveAccount || translateText("Don't have an account? Sign Up", lang))}
-                  </button>
-                </div>
-              </form>
+              </div>
             )}
 
             {/* ================= METHOD 3: 1-CLICK SOCIAL & GUEST SECTION ================= */}

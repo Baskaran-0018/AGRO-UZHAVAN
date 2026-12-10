@@ -625,8 +625,9 @@
       <div class="card-subtitle">AI Crop Intelligence, Diagnostics &amp; Advisory</div>
 
       <div class="auth-tabs" role="tablist">
-        <button class="tab-btn active" id="tabMobile" role="tab" aria-selected="true" onclick="switchAuthMode('mobile')">Mobile OTP</button>
-        <button class="tab-btn" id="tabPassword" role="tab" aria-selected="false" onclick="switchAuthMode('password')">Password</button>
+        <button type="button" class="tab-btn active" id="tabMobile" role="tab" aria-selected="true" onclick="switchAuthMode('mobile')">Mobile OTP</button>
+        <button type="button" class="tab-btn" id="tabEmailOtp" role="tab" aria-selected="false" onclick="switchAuthMode('emailOtp')">Email OTP</button>
+        <button type="button" class="tab-btn" id="tabPassword" role="tab" aria-selected="false" onclick="switchAuthMode('password')">Password</button>
       </div>
 
       <form id="authForm" onsubmit="handleFormSubmit(event)">
@@ -652,6 +653,23 @@
             <span class="error-msg" id="otpError">Enter a valid 6-digit code.</span>
           </div>
           <button type="submit" class="btn-primary">Verify &amp; Enter Portal</button>
+        </div>
+
+        <div class="auth-section" id="sectionEmailOtp">
+          <div class="input-group">
+            <label for="emailOtpAddress">Email Address</label>
+            <div class="phone-input-wrap">
+              <input type="email" id="emailOtpAddress" placeholder="farmer@gmail.com" autocomplete="email">
+              <button type="button" class="btn-send-otp" id="btnSendEmailOtp" onclick="handleSendEmailOTP()">Get OTP</button>
+            </div>
+            <span class="error-msg" id="emailOtpSendError">Please enter a valid email address.</span>
+          </div>
+          <div class="input-group">
+            <label for="emailOtpCode">Email OTP Verification Code</label>
+            <input type="text" id="emailOtpCode" placeholder="Enter 6-digit code from email" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+            <span class="error-msg" id="emailOtpCodeError">Enter the 6-digit code sent to your email.</span>
+          </div>
+          <button type="submit" class="btn-primary" id="btnVerifyEmailOtp">Verify Email &amp; Enter Portal</button>
         </div>
 
         <div class="auth-section" id="sectionPassword">
@@ -684,6 +702,10 @@
       </div>
 
       <button type="button" class="btn-guest" onclick="handleGuestLogin()">Continue as Guest Farmer →</button>
+
+      <div style="margin-top:12px;font-size:0.75rem;color:#94a3b8;">
+        New to Agro Uzhavan? <a href="/signup.html" style="color:#34d399;font-weight:700;text-decoration:none;">Create Farm Account →</a>
+      </div>
     </div>
 
     <!-- Bottom Highlights Footer -->
@@ -704,17 +726,20 @@
       { image: 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=600&q=80', title: 'Smart Farming IoT' },
       { image: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=600&q=80', title: 'Terrace Rice Paddy' },
       { image: 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=600&q=80', title: 'Precision Ag Drones' },
-      { image: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb22607?auto=format&fit=crop&w=600&q=80', title: 'Hydroponic Greenhouse' },
-      { image: 'https://images.unsplash.com/photo-1530595467537-0b5996c41f2d?auto=format&fit=crop&w=600&q=80', title: 'Tea Hill Estates' },
+      { image: 'https://images.unsplash.com/photo-1530267981375-f0de937f5f13?auto=format&fit=crop&w=600&q=80', title: 'Combine Harvester Field' },
+      { image: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=600&q=80', title: 'Sunflower Fields' },
       { image: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=600&q=80', title: 'Lush Irrigation' },
       { image: 'https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=600&q=80', title: 'Seed Germination' },
       { image: 'https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=600&q=80', title: 'Crop Diagnostics' },
       { image: 'https://images.unsplash.com/photo-1516253593875-bd7ba052fbc5?auto=format&fit=crop&w=600&q=80', title: 'Corn Canopy Microclimate' },
-      { image: 'https://images.unsplash.com/photo-1592878904946-b3cd8ae243d0?auto=format&fit=crop&w=600&q=80', title: 'Organic Harvest' },
-      { image: 'https://images.unsplash.com/photo-1563514227147-6d2ff665a6a0?auto=format&fit=crop&w=600&q=80', title: 'Sunflower Fields' },
-      { image: 'https://images.unsplash.com/photo-1500651230702-0e2d8a49d4ad?auto=format&fit=crop&w=600&q=80', title: 'Dawn Farm Landscape' },
+      { image: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=600&q=80', title: 'Fresh Corn Harvest' },
+      { image: 'https://images.unsplash.com/photo-1563514227147-6d2ff665a6a0?auto=format&fit=crop&w=600&q=80', title: 'Vineyard Crop Terraces' },
+      { image: 'https://images.unsplash.com/photo-1500651230702-0e2d8a49d4ad?auto=format&fit=crop&w=600&q=80', title: 'Fresh Strawberry Harvest' },
       { image: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=600&q=80', title: 'Sustainable Agriculture' },
-      { image: 'https://images.unsplash.com/photo-1615811361523-6bd03d7748e7?auto=format&fit=crop&w=600&q=80', title: 'Drip Irrigation Lines' }
+      { image: 'https://images.unsplash.com/photo-1615811361523-6bd03d7748e7?auto=format&fit=crop&w=600&q=80', title: 'Drip Irrigation Lines' },
+      { image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80', title: 'Dawn Farm Landscape' },
+      { image: 'https://images.unsplash.com/photo-1536657464919-892534f60d6e?auto=format&fit=crop&w=600&q=80', title: 'Citrus Fruit Orchard' },
+      { image: 'https://images.unsplash.com/photo-1518843875459-f738682238a6?auto=format&fit=crop&w=600&q=80', title: 'Organic Farm Harvest' }
     ];
 
     const driftWallPlane = document.getElementById('driftWallPlane');
@@ -776,7 +801,7 @@
             tileEl.setAttribute('data-tile-id', `${c}-${cp}-${itIdx}`);
             tileEl.innerHTML = `
               <span class="drift-wall__inner">
-                <img src="${item.image}" alt="${item.title}" loading="lazy">
+                <img src="${item.image}" alt="${item.title}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=600&q=80';">
                 <span class="drift-wall__overlay"></span>
               </span>
             `;
@@ -845,11 +870,19 @@
     const phoneError = document.getElementById('phoneError');
     const otpError = document.getElementById('otpError');
     const btnSendOtp = document.getElementById('btnSendOtp');
+    const emailOtpAddress = document.getElementById('emailOtpAddress');
+    const emailOtpCode = document.getElementById('emailOtpCode');
+    const emailOtpSendError = document.getElementById('emailOtpSendError');
+    const emailOtpCodeError = document.getElementById('emailOtpCodeError');
+    const btnSendEmailOtp = document.getElementById('btnSendEmailOtp');
+    const btnVerifyEmailOtp = document.getElementById('btnVerifyEmailOtp');
     const toastSms = document.getElementById('toastSms');
 
     let activeMode = 'mobile';
     let otpCountdownTimer = null;
+    let emailOtpCountdownTimer = null;
     let currentGeneratedOtp = '749201';
+    let currentEmailOtpToken = '';
 
     function showToast(msg) {
       if (!toastSms) return;
@@ -862,13 +895,16 @@
 
     function switchAuthMode(mode) {
       activeMode = mode;
-      
+
       document.getElementById('tabMobile').classList.toggle('active', mode === 'mobile');
       document.getElementById('tabMobile').setAttribute('aria-selected', mode === 'mobile');
+      document.getElementById('tabEmailOtp').classList.toggle('active', mode === 'emailOtp');
+      document.getElementById('tabEmailOtp').setAttribute('aria-selected', mode === 'emailOtp');
       document.getElementById('tabPassword').classList.toggle('active', mode === 'password');
       document.getElementById('tabPassword').setAttribute('aria-selected', mode === 'password');
-      
+
       document.getElementById('sectionMobile').classList.toggle('active', mode === 'mobile');
+      document.getElementById('sectionEmailOtp').classList.toggle('active', mode === 'emailOtp');
       document.getElementById('sectionPassword').classList.toggle('active', mode === 'password');
 
       hideErrors();
@@ -884,6 +920,8 @@
     function hideErrors() {
       if (phoneError) phoneError.style.display = 'none';
       if (otpError) otpError.style.display = 'none';
+      if (emailOtpSendError) emailOtpSendError.style.display = 'none';
+      if (emailOtpCodeError) emailOtpCodeError.style.display = 'none';
     }
 
     if (passwordInput) {
@@ -927,6 +965,71 @@
       });
     }
 
+    if (emailOtpCode) {
+      emailOtpCode.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/\D/g, '');
+        if (e.target.value.length === 6) {
+          plantContainer.classList.add('stage-4');
+          if (emailOtpCodeError) emailOtpCodeError.style.display = 'none';
+        }
+      });
+    }
+
+    async function handleSendEmailOTP() {
+      const email = emailOtpAddress ? emailOtpAddress.value.trim() : '';
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (emailOtpSendError) {
+          emailOtpSendError.textContent = 'Please enter a valid email address.';
+          emailOtpSendError.style.display = 'block';
+        }
+        return;
+      }
+
+      if (emailOtpSendError) emailOtpSendError.style.display = 'none';
+      if (emailOtpCodeError) emailOtpCodeError.style.display = 'none';
+      plantContainer.classList.add('stage-2');
+      btnSendEmailOtp.disabled = true;
+      btnSendEmailOtp.innerText = 'Sending...';
+
+      try {
+        const res = await fetch('/api/auth/send-email-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, purpose: 'login' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to send verification code.');
+        }
+
+        currentEmailOtpToken = data.otpToken || '';
+        showToast(`📧 <strong>Email Sent:</strong> Verification code sent to <span style="color:#34d399;font-weight:bold;">${email}</span>`);
+        plantContainer.classList.add('stage-3');
+        if (emailOtpCode) emailOtpCode.focus();
+
+        let secondsLeft = 30;
+        btnSendEmailOtp.innerText = `${secondsLeft}s`;
+        if (emailOtpCountdownTimer) clearInterval(emailOtpCountdownTimer);
+        emailOtpCountdownTimer = setInterval(() => {
+          secondsLeft--;
+          if (secondsLeft <= 0) {
+            clearInterval(emailOtpCountdownTimer);
+            btnSendEmailOtp.disabled = false;
+            btnSendEmailOtp.innerText = 'Resend OTP';
+          } else {
+            btnSendEmailOtp.innerText = `${secondsLeft}s`;
+          }
+        }, 1000);
+      } catch (err) {
+        btnSendEmailOtp.disabled = false;
+        btnSendEmailOtp.innerText = 'Get OTP';
+        if (emailOtpSendError) {
+          emailOtpSendError.textContent = err.message || 'Unable to send email OTP.';
+          emailOtpSendError.style.display = 'block';
+        }
+      }
+    }
+
     function handleSendOTP() {
       const rawNum = phoneInput ? phoneInput.value.trim() : '';
       if (rawNum.length < 10) {
@@ -968,7 +1071,7 @@
       window.location.href = '/';
     }
 
-    function handleFormSubmit(e) {
+    async function handleFormSubmit(e) {
       e.preventDefault();
 
       if (activeMode === 'mobile') {
@@ -998,6 +1101,61 @@
           farmCount: 1
         };
         saveUserAndRedirect(user);
+      } else if (activeMode === 'emailOtp') {
+        const email = emailOtpAddress ? emailOtpAddress.value.trim() : '';
+        const otpVal = emailOtpCode ? emailOtpCode.value.trim() : '';
+
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          if (emailOtpSendError) {
+            emailOtpSendError.textContent = 'Please enter a valid email address.';
+            emailOtpSendError.style.display = 'block';
+          }
+          return;
+        }
+        if (otpVal.length !== 6) {
+          if (emailOtpCodeError) {
+            emailOtpCodeError.textContent = 'Please enter the 6-digit code sent to your email.';
+            emailOtpCodeError.style.display = 'block';
+          }
+          return;
+        }
+
+        if (emailOtpCodeError) emailOtpCodeError.style.display = 'none';
+        btnVerifyEmailOtp.disabled = true;
+        btnVerifyEmailOtp.innerText = 'Verifying...';
+
+        try {
+          const res = await fetch('/api/auth/verify-email-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, otp: otpVal, otpToken: currentEmailOtpToken })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.verified) {
+            throw new Error(data.error || 'Invalid or expired verification code.');
+          }
+
+          const user = {
+            id: 'user-email-' + Date.now(),
+            name: email.split('@')[0] || 'Farmer User',
+            email,
+            provider: 'email',
+            isGuest: false,
+            role: 'Farmer',
+            location: 'Primary Farm',
+            createdAt: new Date().toISOString(),
+            lastLoginAt: new Date().toISOString(),
+            farmCount: 1
+          };
+          saveUserAndRedirect(user);
+        } catch (err) {
+          btnVerifyEmailOtp.disabled = false;
+          btnVerifyEmailOtp.innerText = 'Verify Email & Enter Portal';
+          if (emailOtpCodeError) {
+            emailOtpCodeError.textContent = err.message || 'Verification failed.';
+            emailOtpCodeError.style.display = 'block';
+          }
+        }
       } else {
         const userId = document.getElementById('userIdInput').value || 'Farmer';
         const user = {

@@ -1,5 +1,6 @@
 import { fetchLiveWeatherData } from './weatherService';
 import { generateCropPlan, detectPlantDiseaseVision, askAgriAssistant } from './geminiService';
+import { sendEmailOtp, verifyEmailOtp } from './emailService';
 
 export async function handleApiRequest(path: string, body: any, query: Record<string, string>): Promise<{ status: number; data: any }> {
   try {
@@ -136,6 +137,31 @@ export async function handleApiRequest(path: string, body: any, query: Record<st
       };
 
       return { status: 200, data: result };
+    }
+
+    if (cleanPath === '/api/auth/send-email-otp' || cleanPath.endsWith('/auth/send-email-otp')) {
+      const email = body?.email || query?.email || '';
+      const name = body?.name || query?.name || '';
+      const purpose = body?.purpose === 'signup' ? 'signup' : 'login';
+      try {
+        const result = await sendEmailOtp({ email, name, purpose });
+        return { status: 200, data: result };
+      } catch (err: any) {
+        const msg = err?.message || 'Failed to send verification email.';
+        const status = msg.includes('valid email') || msg.includes('Please wait') ? 400 : 500;
+        return { status, data: { success: false, error: msg } };
+      }
+    }
+
+    if (cleanPath === '/api/auth/verify-email-otp' || cleanPath.endsWith('/auth/verify-email-otp')) {
+      const email = body?.email || query?.email || '';
+      const otp = body?.otp || query?.otp || '';
+      const otpToken = body?.otpToken || '';
+      const result = verifyEmailOtp({ email, otp, otpToken });
+      if (!result.verified) {
+        return { status: 400, data: { success: false, verified: false, error: result.error } };
+      }
+      return { status: 200, data: { success: true, verified: true, email: result.email } };
     }
 
     return { status: 404, data: { error: 'Not found' } };

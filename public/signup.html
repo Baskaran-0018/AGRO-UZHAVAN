@@ -476,7 +476,16 @@
         <div class="auth-section active" id="regSectionEmail">
           <div class="input-group">
             <label for="regEmail">Email Address</label>
-            <input type="email" id="regEmail" placeholder="farmer@agro-uzhavan.com" autocomplete="email">
+            <div class="phone-input-wrap">
+              <input type="email" id="regEmail" placeholder="farmer@agro-uzhavan.com" autocomplete="email">
+              <button type="button" class="btn-send-otp" id="btnRegSendEmailOtp" onclick="handleSendEmailOTP()">Get OTP</button>
+            </div>
+            <span class="error-msg" id="regEmailError">Please enter a valid email address.</span>
+          </div>
+          <div class="input-group">
+            <label for="regEmailOtp">Email Verification Code (OTP)</label>
+            <input type="text" id="regEmailOtp" placeholder="Enter 6-digit code from email" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+            <span class="error-msg" id="regEmailOtpError">Enter the 6-digit code sent to your email.</span>
           </div>
           <div class="input-group">
             <label for="regPassword">Create Password</label>
@@ -511,7 +520,7 @@
           <label for="termsCheck">I agree to the <a href="#">Terms of Service</a> &amp; <a href="#">Privacy Policy</a></label>
         </div>
 
-        <button type="submit" class="btn-primary">Create Farm Account</button>
+        <button type="submit" class="btn-primary" id="btnRegSubmit">Create Farm Account</button>
       </form>
 
       <div class="divider">
@@ -545,10 +554,18 @@
     const otpInput = document.getElementById('regOtp');
     const phoneError = document.getElementById('regPhoneError');
     const btnSendOtp = document.getElementById('btnRegSendOtp');
+    const regEmailInput = document.getElementById('regEmail');
+    const regEmailOtpInput = document.getElementById('regEmailOtp');
+    const regEmailError = document.getElementById('regEmailError');
+    const regEmailOtpError = document.getElementById('regEmailOtpError');
+    const btnRegSendEmailOtp = document.getElementById('btnRegSendEmailOtp');
+    const btnRegSubmit = document.getElementById('btnRegSubmit');
     const toastSms = document.getElementById('toastSms');
 
     let currentSignUpMode = 'email';
     let currentGeneratedOtp = '819342';
+    let currentEmailOtpToken = '';
+    let emailOtpTimer = null;
 
     function showToast(msg) {
       if (!toastSms) return;
@@ -568,6 +585,8 @@
       
       resetPlant();
       if (phoneError) phoneError.style.display = 'none';
+      if (regEmailError) regEmailError.style.display = 'none';
+      if (regEmailOtpError) regEmailOtpError.style.display = 'none';
     }
 
     function resetPlant() {
@@ -613,6 +632,73 @@
       });
     }
 
+    if (regEmailOtpInput) {
+      regEmailOtpInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/\D/g, '');
+        if (e.target.value.length === 6) {
+          plantContainer.classList.add('stage-4');
+          if (regEmailOtpError) regEmailOtpError.style.display = 'none';
+        }
+      });
+    }
+
+    async function handleSendEmailOTP() {
+      const email = regEmailInput ? regEmailInput.value.trim() : '';
+      const fullName = document.getElementById('regFullName').value.trim();
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (regEmailError) {
+          regEmailError.textContent = 'Please enter a valid email address.';
+          regEmailError.style.display = 'block';
+        }
+        return;
+      }
+
+      if (regEmailError) regEmailError.style.display = 'none';
+      if (regEmailOtpError) regEmailOtpError.style.display = 'none';
+      plantContainer.classList.add('stage-2');
+      btnRegSendEmailOtp.disabled = true;
+      btnRegSendEmailOtp.innerText = 'Sending...';
+
+      try {
+        const res = await fetch('/api/auth/send-email-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, name: fullName, purpose: 'signup' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to send verification code.');
+        }
+
+        currentEmailOtpToken = data.otpToken || '';
+        showToast(`📧 <strong>Email Sent:</strong> Verification code sent to <span style="color:#52b788;font-weight:bold;">${email}</span>`);
+        plantContainer.classList.add('stage-3');
+        if (regEmailOtpInput) regEmailOtpInput.focus();
+
+        let secondsLeft = 30;
+        btnRegSendEmailOtp.innerText = `${secondsLeft}s`;
+        if (emailOtpTimer) clearInterval(emailOtpTimer);
+        emailOtpTimer = setInterval(() => {
+          secondsLeft--;
+          if (secondsLeft <= 0) {
+            clearInterval(emailOtpTimer);
+            btnRegSendEmailOtp.disabled = false;
+            btnRegSendEmailOtp.innerText = 'Resend OTP';
+          } else {
+            btnRegSendEmailOtp.innerText = `${secondsLeft}s`;
+          }
+        }, 1000);
+      } catch (err) {
+        btnRegSendEmailOtp.disabled = false;
+        btnRegSendEmailOtp.innerText = 'Get OTP';
+        if (regEmailError) {
+          regEmailError.textContent = err.message || 'Unable to send verification code.';
+          regEmailError.style.display = 'block';
+        }
+      }
+    }
+
     function handleSendOTP() {
       if (phoneInput.value.length < 10) {
         if (phoneError) phoneError.style.display = 'block';
@@ -652,7 +738,7 @@
       window.location.href = '/';
     }
 
-    function handleSignUpSubmit(e) {
+    async function handleSignUpSubmit(e) {
       e.preventDefault();
       const fullName = document.getElementById('regFullName').value.trim() || 'New Farmer';
 
@@ -673,20 +759,60 @@
         };
         saveUserAndRedirect(user);
       } else {
-        const email = document.getElementById('regEmail').value.trim();
-        const user = {
-          id: 'user-reg-' + Date.now(),
-          name: fullName,
-          email: email || `${fullName.toLowerCase().replace(/\s+/g, '')}@agro-uzhavan.com`,
-          provider: 'email',
-          isGuest: false,
-          role: 'Farmer',
-          location: 'Primary Farm',
-          createdAt: new Date().toISOString(),
-          lastLoginAt: new Date().toISOString(),
-          farmCount: 1
-        };
-        saveUserAndRedirect(user);
+        const email = regEmailInput ? regEmailInput.value.trim() : '';
+        const otpVal = regEmailOtpInput ? regEmailOtpInput.value.trim() : '';
+
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          if (regEmailError) {
+            regEmailError.textContent = 'Please enter a valid email address.';
+            regEmailError.style.display = 'block';
+          }
+          return;
+        }
+        if (otpVal.length !== 6) {
+          if (regEmailOtpError) {
+            regEmailOtpError.textContent = 'Please enter the 6-digit verification code sent to your email.';
+            regEmailOtpError.style.display = 'block';
+          }
+          return;
+        }
+
+        if (regEmailOtpError) regEmailOtpError.style.display = 'none';
+        btnRegSubmit.disabled = true;
+        btnRegSubmit.innerText = 'Verifying Email...';
+
+        try {
+          const res = await fetch('/api/auth/verify-email-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, otp: otpVal, otpToken: currentEmailOtpToken })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.verified) {
+            throw new Error(data.error || 'Invalid or expired verification code.');
+          }
+
+          const user = {
+            id: 'user-reg-' + Date.now(),
+            name: fullName,
+            email,
+            provider: 'email',
+            isGuest: false,
+            role: 'Farmer',
+            location: 'Primary Farm',
+            createdAt: new Date().toISOString(),
+            lastLoginAt: new Date().toISOString(),
+            farmCount: 1
+          };
+          saveUserAndRedirect(user);
+        } catch (err) {
+          btnRegSubmit.disabled = false;
+          btnRegSubmit.innerText = 'Create Farm Account';
+          if (regEmailOtpError) {
+            regEmailOtpError.textContent = err.message || 'Verification failed.';
+            regEmailOtpError.style.display = 'block';
+          }
+        }
       }
     }
 
